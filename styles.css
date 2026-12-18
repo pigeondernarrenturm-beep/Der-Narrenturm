@@ -122,6 +122,19 @@ h1, h2, p { margin: 0; }
     background-size: 120% 120%;
     background-position: center;
 }
+.shelf-card-icon-duo {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-image: none;
+}
+.shelf-card-icon-duo > .shelf-card-icon {
+    width: 50%;
+}
+.shelf-card-icon-extra {
+    background-image: url('department-extra.jpg');
+    background-size: 200% 100%;
+}
 .diagnoses { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 9px; overflow: hidden; }
 .diagnoses li + li { border-top: 1px solid #e2e5e8; }
 .diagnosis-row {

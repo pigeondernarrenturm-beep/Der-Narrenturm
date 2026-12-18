@@ -134,6 +134,15 @@
             icon.setAttribute("aria-hidden", "true");
             if (iconIndex === 0) {
                 icon.classList.add("shelf-card-icon-misc");
+            } else if (iconIndex === 5 || iconIndex === 10) {
+                icon.classList.add("shelf-card-icon-duo");
+                const primary = document.createElement("span");
+                primary.className = "shelf-card-icon";
+                primary.style.backgroundPosition = `${(iconIndex % 3) * 50}% ${Math.floor(iconIndex / 3) * 100 / 3}%`;
+                const secondary = document.createElement("span");
+                secondary.className = "shelf-card-icon shelf-card-icon-extra";
+                secondary.style.backgroundPosition = iconIndex === 5 ? "0% 50%" : "100% 50%";
+                icon.append(primary, secondary);
             } else {
                 icon.style.backgroundPosition = `${(iconIndex % 3) * 50}% ${Math.floor(iconIndex / 3) * 100 / 3}%`;
             }
