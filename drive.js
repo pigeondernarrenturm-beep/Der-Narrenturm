@@ -252,9 +252,11 @@
     }
 
     async function loadCatalog() {
-        const root = await listChildren(configuration().folderId);
-        const dataFolder = uniqueChild(root, "data", true);
-        const shotsFolder = uniqueChild(root, "shots", true);
+        const driveRoot = await listChildren(configuration().folderId);
+        const templatesFolder = uniqueChild(driveRoot, "templates", true);
+        const templates = await listChildren(templatesFolder.id);
+        const dataFolder = uniqueChild(templates, "data", true);
+        const shotsFolder = uniqueChild(templates, "shots", true);
         const [dataFiles, shots] = await Promise.all([listChildren(dataFolder.id), listChildren(shotsFolder.id)]);
         const [diagnoses, microscopies, notes] = await Promise.all([
             metadata(dataFiles, "custom_diagnoses.json"),
