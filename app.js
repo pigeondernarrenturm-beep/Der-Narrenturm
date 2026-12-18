@@ -134,6 +134,8 @@
             icon.setAttribute("aria-hidden", "true");
             if (iconIndex === 0) {
                 icon.classList.add("shelf-card-icon-misc");
+            } else if (iconIndex === 3) {
+                icon.classList.add("shelf-card-icon-pap");
             } else if (iconIndex === 5 || iconIndex === 10) {
                 icon.classList.add("shelf-card-icon-duo");
                 const primary = document.createElement("span");

@@ -122,6 +122,11 @@ h1, h2, p { margin: 0; }
     background-size: 120% 120%;
     background-position: center;
 }
+.shelf-card-icon-pap {
+    background-image: url('department-pap.jpg');
+    background-size: contain;
+    background-position: center;
+}
 .shelf-card-icon-duo {
     display: flex;
     align-items: center;
