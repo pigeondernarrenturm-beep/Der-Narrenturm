@@ -107,6 +107,16 @@ h1, h2, p { margin: 0; }
     hyphens: auto;
 }
 .shelf-card:active { background: #e4f0fb; border-color: var(--focus); color: #1a548b; }
+.shelf-card-icon {
+    display: block;
+    flex-shrink: 0;
+    width: 100%;
+    aspect-ratio: 1;
+    background-image: url('department-icons.jpg');
+    background-size: 300% 400%;
+    background-repeat: no-repeat;
+    pointer-events: none;
+}
 .diagnoses { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 9px; overflow: hidden; }
 .diagnoses li + li { border-top: 1px solid #e2e5e8; }
 .diagnosis-row {

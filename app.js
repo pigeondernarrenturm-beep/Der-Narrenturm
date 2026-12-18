@@ -4,6 +4,12 @@
     const $ = id => document.getElementById(id);
     const drive = window.NarrenturmDrive;
     const home = { screen: "shelves", query: "" };
+    const shelfIconNames = [
+        "RAZNO", "NEUROHIRURGIJA", "ORL I MFH",
+        "CITOLOGIJA", "HEMATOPATOLOGIJA", "GRUDNA I HIRURGIJA DOJKE",
+        "KARDIOVASKULARNA HIRURGIJA", "ABDOMINALNA HIRURGIJA", "UROLOGIJA",
+        "GINEKOLOGIJA", "PLASTIČNA I ENDOKRINA HIRURGIJA", "ORTOPEDIJA",
+    ].map(normalize);
     let route = { ...home };
     let shelves = [];
     let catalogReady = false;
@@ -121,7 +127,18 @@
         const button = document.createElement("button");
         button.className = "shelf-card";
         button.type = "button";
-        button.textContent = shelf.name;
+        const iconIndex = shelfIconNames.indexOf(normalize(shelf.name));
+        if (iconIndex >= 0) {
+            const icon = document.createElement("span");
+            icon.className = "shelf-card-icon";
+            icon.setAttribute("aria-hidden", "true");
+            icon.style.backgroundPosition = `${(iconIndex % 3) * 50}% ${Math.floor(iconIndex / 3) * 100 / 3}%`;
+            button.setAttribute("aria-label", shelf.name);
+            button.title = shelf.name;
+            button.append(icon);
+        } else {
+            button.textContent = shelf.name;
+        }
         button.addEventListener("click", () => navigate({ screen: "diagnoses", shelfId: shelf.id, query: "" }));
         return button;
     }
