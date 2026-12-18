@@ -132,7 +132,11 @@
             const icon = document.createElement("span");
             icon.className = "shelf-card-icon";
             icon.setAttribute("aria-hidden", "true");
-            icon.style.backgroundPosition = `${(iconIndex % 3) * 50}% ${Math.floor(iconIndex / 3) * 100 / 3}%`;
+            if (iconIndex === 0) {
+                icon.classList.add("shelf-card-icon-misc");
+            } else {
+                icon.style.backgroundPosition = `${(iconIndex % 3) * 50}% ${Math.floor(iconIndex / 3) * 100 / 3}%`;
+            }
             button.setAttribute("aria-label", shelf.name);
             button.title = shelf.name;
             button.append(icon);

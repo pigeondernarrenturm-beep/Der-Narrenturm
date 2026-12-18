@@ -117,6 +117,11 @@ h1, h2, p { margin: 0; }
     background-repeat: no-repeat;
     pointer-events: none;
 }
+.shelf-card-icon-misc {
+    background-image: url('department-misc.jpg');
+    background-size: 120% 120%;
+    background-position: center;
+}
 .diagnoses { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 9px; overflow: hidden; }
 .diagnoses li + li { border-top: 1px solid #e2e5e8; }
 .diagnosis-row {
