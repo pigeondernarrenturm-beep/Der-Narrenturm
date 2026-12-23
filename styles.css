@@ -118,7 +118,7 @@ h1, h2, p { margin: 0; }
     pointer-events: none;
 }
 .shelf-card-icon-misc {
-    background-image: url('department-misc.jpg?v=microscope1');
+    background-image: url('department-misc.jpg?v=microscope2');
     background-size: contain;
     background-position: center;
 }
