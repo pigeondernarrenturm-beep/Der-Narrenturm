@@ -17,6 +17,7 @@
     const IMAGE_EXTENSIONS = [".png", ".jpg", ".jpeg", ".PNG", ".JPG", ".JPEG"];
     const FOLDER_TYPE = "application/vnd.google-apps.folder";
     const ID_PATTERN = /^[A-Za-z0-9_-]+$/;
+    const DRIVE_SESSION_KEY = "der-narrenturm.drive-session.v1";
     const tokens = new Map();
     let authorizedImages = new Set();
     let authorization = null;
@@ -40,10 +41,51 @@
         return config;
     }
 
+    function driveSessionIdentity() {
+        const config = configuration();
+        return JSON.stringify([config.clientId, config.folderId, config.loginHint || RECIPIENT]);
+    }
+
+    function clearToken(scope) {
+        tokens.delete(scope);
+        if (scope === DRIVE_SCOPE) {
+            try { window.sessionStorage.removeItem(DRIVE_SESSION_KEY); } catch (_) { /* Storage is optional. */ }
+        }
+    }
+
+    function validToken(saved) {
+        return typeof saved?.value === "string" && saved.value.length > 0 &&
+            Number.isFinite(saved.expiresAt) && Date.now() < saved.expiresAt - 30000;
+    }
+
+    function restoreDriveSession() {
+        try {
+            const saved = JSON.parse(window.sessionStorage.getItem(DRIVE_SESSION_KEY));
+            if (saved?.identity === driveSessionIdentity() && validToken(saved)) {
+                tokens.set(DRIVE_SCOPE, saved);
+                return saved;
+            }
+        } catch (_) { /* Storage may be unavailable. */ }
+        clearToken(DRIVE_SCOPE);
+        return null;
+    }
+
+    function rememberToken(scope, response) {
+        const saved = { value: response.access_token, expiresAt: Date.now() + Number(response.expires_in) * 1000 };
+        tokens.set(scope, saved);
+        // Only the short-lived Drive read token survives reloads of this tab.
+        // Gmail authorization remains in memory and no refresh token is kept.
+        if (scope === DRIVE_SCOPE) {
+            try {
+                window.sessionStorage.setItem(DRIVE_SESSION_KEY, JSON.stringify({ ...saved, identity: driveSessionIdentity() }));
+            } catch (_) { /* The in-memory token still works. */ }
+        }
+    }
+
     function currentToken(scope) {
-        const saved = tokens.get(scope);
-        if (!saved || Date.now() >= saved.expiresAt - 30000) {
-            tokens.delete(scope);
+        const saved = tokens.get(scope) || (scope === DRIVE_SCOPE ? restoreDriveSession() : null);
+        if (!validToken(saved)) {
+            clearToken(scope);
             return null;
         }
         return saved.value;
@@ -76,7 +118,7 @@
                 rejectLogin(error);
                 return;
             }
-            tokens.set(scope, { value: response.access_token, expiresAt: Date.now() + Number(response.expires_in) * 1000 });
+            rememberToken(scope, response);
             resolveLogin(response.access_token);
         }
 
@@ -88,7 +130,7 @@
                 include_granted_scopes: false,
                 login_hint: config.loginHint || RECIPIENT,
                 callback(response) {
-                    if (response?.error || !response?.access_token || !(Number(response.expires_in) > 30) ||
+                    if (response?.error || !response?.access_token || !Number.isFinite(Number(response.expires_in)) || !(Number(response.expires_in) > 30) ||
                             !oauth.hasGrantedAllScopes(response, ...requestedScopes)) {
                         finish(new Error("Google pristup nije odobren. Pokušaj ponovo."));
                     } else {
@@ -135,7 +177,7 @@
         }
         if (response.ok) return response;
         if (response.status === 401) {
-            if (currentToken(scope) === token) tokens.delete(scope);
+            if (currentToken(scope) === token) clearToken(scope);
             throw new Error("Google pristup je istekao. Poveži se ponovo.");
         }
         if (response.status === 403) {

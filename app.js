@@ -60,7 +60,7 @@
     function showConnection(message, showButton = true) {
         $("connection").hidden = !message;
         $("connection-text").textContent = message;
-        $("connect").hidden = !showButton;
+        $("connect").hidden = !message || !showButton;
     }
 
     function validCatalog(raw) {
@@ -115,7 +115,10 @@
         } catch {
             connection = Promise.reject(Error("Povezivanje nije uspjelo."));
         }
-        Promise.resolve(connection).then(after).catch(() => {
+        Promise.resolve(connection).then(() => {
+            showConnection("");
+            return after();
+        }).catch(() => {
             if (route.screen === "viewer") imageProblem("Povezivanje nije uspjelo.");
             else showConnection("Povezivanje nije uspjelo. Pokušaj ponovo.");
         }).finally(() => {
@@ -156,6 +159,32 @@
         }
         button.addEventListener("click", () => navigate({ screen: "diagnoses", shelfId: shelf.id, query: "" }));
         return button;
+    }
+
+    function makeReferenceRow() {
+        const row = document.createElement("div");
+        row.className = "reference-row";
+        const references = [
+            { name: "eBooks", icon: "ebooks.png", url: "https://drive.google.com/drive/folders/1GcWFS_szOVCEayW45mQpktI8s3CbNp-m?usp=sharing" },
+            { name: "CAP", icon: "cap.png", url: "https://www.cap.org/" },
+            { name: "Blue Book", icon: "blue-book.png", url: "https://tumourclassification.iarc.who.int/home" },
+        ];
+        for (const reference of references) {
+            const link = document.createElement("a");
+            const icon = document.createElement("img");
+            link.className = "shelf-card reference-card";
+            link.href = reference.url;
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+            link.title = reference.name;
+            icon.src = reference.icon;
+            icon.alt = reference.name;
+            icon.width = 40;
+            icon.height = 40;
+            link.append(icon);
+            row.append(link);
+        }
+        return row;
     }
 
     function makeDiagnosis(shelf, diagnosis, showShelf) {
@@ -218,6 +247,7 @@
         $("diagnoses").replaceChildren();
         if (catalogReady && showShelves) {
             $("shelves").append(...shelves.map(makeShelf));
+            $("shelves").append(makeReferenceRow());
             $("empty").hidden = shelves.length > 0;
             $("empty").textContent = "Biblioteka je prazna.";
         } else if (catalogReady) {
@@ -508,13 +538,16 @@
     });
     window.addEventListener("pagehide", clearPhoto);
     window.addEventListener("pageshow", event => {
-        if (event.persisted && route.screen === "viewer") void loadCurrentImage();
-        else if (event.persisted && drive?.isConnected() && !sending) void loadCatalog();
+        if (!event.persisted) return;
+        if (route.screen === "viewer") void loadCurrentImage();
+        else if (sending) return;
+        else if (drive?.isConnected()) void loadCatalog();
+        else if (drive) showConnection("Poveži Google Drive za pristup biblioteci.");
     });
     document.addEventListener("visibilitychange", () => {
-        if (document.visibilityState === "visible" && route.screen !== "viewer" && drive?.isConnected() && !sending) {
-            void loadCatalog();
-        }
+        if (document.visibilityState !== "visible" || route.screen === "viewer" || !drive || sending) return;
+        if (drive.isConnected()) void loadCatalog();
+        else showConnection("Poveži Google Drive za pristup biblioteci.");
     });
 
     updateHistory(route, true);
