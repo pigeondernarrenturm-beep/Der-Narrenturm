@@ -18,6 +18,7 @@
     const FOLDER_TYPE = "application/vnd.google-apps.folder";
     const ID_PATTERN = /^[A-Za-z0-9_-]+$/;
     const DRIVE_SESSION_KEY = "der-narrenturm.drive-session.v1";
+    const DRIVE_SESSION_LIMIT = 60 * 60 * 1000;
     const tokens = new Map();
     let authorizedImages = new Set();
     let authorization = null;
@@ -46,49 +47,78 @@
         return JSON.stringify([config.clientId, config.folderId, config.loginHint || RECIPIENT]);
     }
 
-    function clearToken(scope) {
-        tokens.delete(scope);
-        if (scope === DRIVE_SCOPE) {
-            try { window.sessionStorage.removeItem(DRIVE_SESSION_KEY); } catch (_) { /* Storage is optional. */ }
-        }
-    }
-
     function validToken(saved) {
         return typeof saved?.value === "string" && saved.value.length > 0 &&
             Number.isFinite(saved.expiresAt) && Date.now() < saved.expiresAt - 30000;
     }
 
-    function restoreDriveSession() {
+    function removeDriveSession(storageName) {
+        try { window[storageName].removeItem(DRIVE_SESSION_KEY); } catch (_) { /* Storage is optional. */ }
+    }
+
+    function readDriveSession(storageName) {
         try {
-            const saved = JSON.parse(window.sessionStorage.getItem(DRIVE_SESSION_KEY));
-            if (saved?.identity === driveSessionIdentity() && validToken(saved)) {
-                tokens.set(DRIVE_SCOPE, saved);
+            const saved = JSON.parse(window[storageName].getItem(DRIVE_SESSION_KEY));
+            if (saved?.identity === driveSessionIdentity() && validToken(saved) &&
+                    saved.expiresAt <= Date.now() + DRIVE_SESSION_LIMIT) {
                 return saved;
             }
         } catch (_) { /* Storage may be unavailable. */ }
-        clearToken(DRIVE_SCOPE);
+        removeDriveSession(storageName);
         return null;
     }
 
-    function rememberToken(scope, response) {
-        const saved = { value: response.access_token, expiresAt: Date.now() + Number(response.expires_in) * 1000 };
-        tokens.set(scope, saved);
-        // Only the short-lived Drive read token survives reloads of this tab.
-        // Gmail authorization remains in memory and no refresh token is kept.
-        if (scope === DRIVE_SCOPE) {
-            try {
-                window.sessionStorage.setItem(DRIVE_SESSION_KEY, JSON.stringify({ ...saved, identity: driveSessionIdentity() }));
-            } catch (_) { /* The in-memory token still works. */ }
+    function persistDriveSession(saved) {
+        const record = JSON.stringify({ ...saved, identity: driveSessionIdentity() });
+        // An installed app can start with a completely new browsing session.
+        // Retain only the expiring, read-only Drive token in origin storage.
+        try {
+            window.localStorage.setItem(DRIVE_SESSION_KEY, record);
+            removeDriveSession("sessionStorage");
+        } catch (_) {
+            // Retain reload support when persistent storage is unavailable.
+            try { window.sessionStorage.setItem(DRIVE_SESSION_KEY, record); } catch (_) { /* Memory still works. */ }
         }
     }
 
-    function currentToken(scope) {
-        const saved = tokens.get(scope) || (scope === DRIVE_SCOPE ? restoreDriveSession() : null);
-        if (!validToken(saved)) {
-            clearToken(scope);
-            return null;
+    function restoreDriveSession() {
+        const persistent = readDriveSession("localStorage");
+        const session = readDriveSession("sessionStorage");
+        const saved = persistent && (!session || persistent.expiresAt >= session.expiresAt) ? persistent : session;
+        if (saved) {
+            tokens.set(DRIVE_SCOPE, saved);
+            if (session) persistDriveSession(saved); // Migrate legacy tab sessions.
         }
-        return saved.value;
+        return saved;
+    }
+
+    function clearToken(scope, rejectedToken) {
+        tokens.delete(scope);
+        if (scope === DRIVE_SCOPE) {
+            for (const storageName of ["localStorage", "sessionStorage"]) {
+                if (readDriveSession(storageName)?.value === rejectedToken) removeDriveSession(storageName);
+            }
+        }
+    }
+
+    function rememberToken(scope, response) {
+        const lifetime = Number(response.expires_in) * 1000;
+        const saved = {
+            value: response.access_token,
+            expiresAt: Date.now() + (scope === DRIVE_SCOPE ? Math.min(lifetime, DRIVE_SESSION_LIMIT) : lifetime)
+        };
+        tokens.set(scope, saved);
+        // Gmail authorization remains in memory and no refresh token is kept.
+        if (scope === DRIVE_SCOPE) persistDriveSession(saved);
+    }
+
+    function currentToken(scope) {
+        let saved = tokens.get(scope);
+        if (!validToken(saved)) {
+            tokens.delete(scope);
+            saved = scope === DRIVE_SCOPE ? restoreDriveSession() : null;
+        }
+        return saved?.value || null;
     }
 
     function requestToken(scope) {
@@ -177,7 +207,7 @@
         }
         if (response.ok) return response;
         if (response.status === 401) {
-            if (currentToken(scope) === token) clearToken(scope);
+            if (currentToken(scope) === token) clearToken(scope, token);
             throw new Error("Google pristup je istekao. Poveži se ponovo.");
         }
         if (response.status === 403) {
