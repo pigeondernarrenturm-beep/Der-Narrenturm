@@ -9,6 +9,7 @@
     const EMAIL_SCOPE = "https://www.googleapis.com/auth/userinfo.email";
     const USERINFO_API = "https://openidconnect.googleapis.com/v1/userinfo";
     const RECIPIENT = "pigeon.der.narrenturm@gmail.com";
+    const EBOOKS_FOLDER_ID = "1GcWFS_szOVCEayW45mQpktI8s3CbNp-m";
     const SHELVES = [
         "RAZNO", "NEUROHIRURGIJA", "ORL I MFH", "CITOLOGIJA", "HEMATOPATOLOGIJA",
         "GRUDNA I HIRURGIJA DOJKE", "KARDIOVASKULARNA HIRURGIJA", "ABDOMINALNA HIRURGIJA",
@@ -21,6 +22,7 @@
     const DRIVE_SESSION_LIMIT = 60 * 60 * 1000;
     const tokens = new Map();
     let authorizedImages = new Set();
+    const authorizedPdfs = new Map();
     let authorization = null;
     let sending = false;
 
@@ -232,8 +234,10 @@
         do {
             const params = {
                 q: `'${folderId}' in parents and trashed = false`,
-                fields: "nextPageToken,incompleteSearch,files(id,name,mimeType)",
-                pageSize: "1000"
+                fields: "nextPageToken,incompleteSearch,files(id,name,mimeType,size)",
+                pageSize: "1000",
+                supportsAllDrives: "true",
+                includeItemsFromAllDrives: "true"
             };
             if (pageToken) params.pageToken = pageToken;
             const response = await authenticatedFetch(driveUrl("files", params), DRIVE_SCOPE);
@@ -270,14 +274,18 @@
         }
     }
 
-    function noteText(value) {
-        if (typeof value !== "string") return "";
-        // The desktop stores either plain text or serialized rich links.
-        try {
-            const parsed = JSON.parse(value);
-            if (parsed && typeof parsed.text === "string") return parsed.text;
-        } catch (_) { /* ordinary plaintext note */ }
-        return value;
+    function noteContent(value) {
+        let parsed = value;
+        if (typeof value === "string") {
+            try { parsed = JSON.parse(value); } catch (_) { /* ordinary plaintext note */ }
+        }
+        if (parsed && typeof parsed.text === "string") {
+            const noteLinks = Array.isArray(parsed.links) ? parsed.links.filter(link =>
+                typeof link?.start === "string" && typeof link.end === "string" && typeof link.url === "string"
+            ).map(({ start, end, url }) => ({ start, end, url })) : [];
+            return { note: parsed.text, noteLinks };
+        }
+        return { note: typeof value === "string" ? value : "", noteLinks: [] };
     }
 
     function microText(value) {
@@ -318,7 +326,7 @@
                 }
             }
             if (!file) break;
-            images.push({ id: file.id, name: file.name, note: noteText(notes[`${shelf}|${diagnosis}|${number - 1}`]) });
+            images.push({ id: file.id, name: file.name, ...noteContent(notes[`${shelf}|${diagnosis}|${number - 1}`]) });
         }
         return images;
     }
@@ -363,6 +371,131 @@
         const png = header.length === 8 && header.every((byte, index) => byte === [137, 80, 78, 71, 13, 10, 26, 10][index]);
         if (!jpeg && !png) throw new Error("Drive datoteka nije JPEG ili PNG slika.");
         return blob.slice(0, blob.size, jpeg ? "image/jpeg" : "image/png");
+    }
+
+    function pdfLinkParts(value) {
+        try {
+            const url = new URL(value);
+            if (url.protocol !== "file:") throw new Error();
+            const parts = decodeURIComponent(url.pathname).split(/[\\/]+/).filter(Boolean);
+            if (!/\.pdf$/i.test(parts[parts.length - 1] || "")) throw new Error();
+            const page = Number(new URLSearchParams(url.hash.slice(1)).get("page"));
+            return { parts, page: Number.isSafeInteger(page) && page > 0 ? page : 1 };
+        } catch (_) {
+            throw new Error("Napomena nema ispravan PDF link.");
+        }
+    }
+
+    function nameKey(name) {
+        return typeof name === "string" ? name.normalize("NFC").toLowerCase() : "";
+    }
+
+    function isPdf(file) {
+        return file.mimeType === "application/pdf" && ID_PATTERN.test(file.id || "");
+    }
+
+    function isFolder(file) {
+        return file.mimeType === FOLDER_TYPE && ID_PATTERN.test(file.id || "");
+    }
+
+    async function resolvePdfLink(value) {
+        const { parts, page } = pdfLinkParts(value);
+        const fileName = parts[parts.length - 1];
+        const normalized = parts.map(nameKey);
+        const listings = new Map();
+        const children = id => {
+            if (!listings.has(id)) listings.set(id, listChildren(id));
+            return listings.get(id);
+        };
+
+        async function matchRelativePath(relative) {
+            let folders = [EBOOKS_FOLDER_ID];
+            for (const segment of relative.slice(0, -1)) {
+                const entries = (await Promise.all(folders.map(children))).flat();
+                folders = [...new Set(entries.filter(file => isFolder(file) && nameKey(file.name) === segment).map(file => file.id))];
+                if (!folders.length) return [];
+            }
+            const entries = (await Promise.all(folders.map(children))).flat();
+            return entries.filter(file => isPdf(file) && nameKey(file.name) === normalized[normalized.length - 1]);
+        }
+
+        function openResult(candidates) {
+            const unique = [...new Map(candidates.map(file => [file.id, file])).values()];
+            if (unique.length > 1) throw new Error("U folderu eBooks postoji više PDF fajlova sa tim nazivom i putanjom.");
+            const file = unique[0];
+            if (!file) throw new Error(`PDF nije pronađen u folderu eBooks: ${fileName}`);
+            const size = Number(file.size);
+            const length = Number.isSafeInteger(size) && size > 0 ? size : null;
+            authorizedPdfs.set(file.id, length);
+            return { id: file.id, name: file.name, page, length, previewUrl: `https://drive.google.com/file/d/${file.id}/view#page=${page}` };
+        }
+
+        // Desktop links contain the original absolute path. When it includes
+        // an e-books directory, the remaining path is relative to Drive eBooks.
+        const marker = normalized.findLastIndex(part => /^e[\s_-]?books$/.test(part));
+        if (marker >= 0 && marker < normalized.length - 1) {
+            const direct = await matchRelativePath(normalized.slice(marker + 1));
+            if (direct.length) return openResult(direct);
+        }
+
+        // Other local directory names or moved files: search only within the
+        // authorised eBooks tree. Match the complete filename, and prefer the
+        // longest directory suffix. Equal matches are explicitly ambiguous.
+        let pending = [{ id: EBOOKS_FOLDER_ID, path: [] }];
+        const visited = new Set([EBOOKS_FOLDER_ID]);
+        let best = 0;
+        let matches = [];
+        while (pending.length) {
+            const batch = pending.splice(0, 6);
+            const entries = await Promise.all(batch.map(folder => children(folder.id)));
+            for (let i = 0; i < batch.length; i += 1) {
+                const folder = batch[i];
+                for (const file of entries[i]) {
+                    const path = [...folder.path, nameKey(file.name)];
+                    if (isFolder(file) && !visited.has(file.id)) {
+                        visited.add(file.id);
+                        pending.push({ id: file.id, path });
+                    } else if (isPdf(file) && nameKey(file.name) === normalized[normalized.length - 1]) {
+                        let score = 0;
+                        while (score < path.length && score < normalized.length &&
+                                path[path.length - 1 - score] === normalized[normalized.length - 1 - score]) score += 1;
+                        if (score > best) { best = score; matches = []; }
+                        if (score === best) matches.push(file);
+                    }
+                }
+            }
+        }
+        return openResult(matches);
+    }
+
+    function getPdfSource(id) {
+        if (!authorizedPdfs.has(id)) throw new Error("PDF ne pripada folderu eBooks.");
+        const token = currentToken(DRIVE_SCOPE);
+        if (!token) throw new Error("Google pristup je istekao. Poveži se ponovo.");
+        return {
+            url: driveUrl(`files/${id}`, { alt: "media", supportsAllDrives: "true" }).href,
+            httpHeaders: { Authorization: `Bearer ${token}` },
+            withCredentials: false,
+            length: authorizedPdfs.get(id)
+        };
+    }
+
+    async function readPdfRange(id, begin, end, options = {}) {
+        if (!authorizedPdfs.has(id)) throw new Error("PDF ne pripada folderu eBooks.");
+        const length = authorizedPdfs.get(id);
+        if (!Number.isSafeInteger(begin) || !Number.isSafeInteger(end) || begin < 0 || end <= begin ||
+                (length !== null && end > length)) throw new Error("Neispravan dio PDF fajla.");
+        const response = await authenticatedFetch(driveUrl(`files/${id}`, { alt: "media", supportsAllDrives: "true" }), DRIVE_SCOPE, {
+            headers: { Range: `bytes=${begin}-${end - 1}` },
+            signal: options.signal
+        });
+        if (response.status !== 206) {
+            try { await response.body?.cancel(); } catch (_) { /* stop unexpected full-file response */ }
+            throw new Error("Google Drive nije vratio traženi dio PDF-a.");
+        }
+        const data = new Uint8Array(await response.arrayBuffer());
+        if (data.length !== end - begin) throw new Error("Google Drive je vratio nepotpun dio PDF-a.");
+        return data;
     }
 
     function utf8Base64(text) {
@@ -413,5 +546,5 @@
         }
     }
 
-    window.NarrenturmDrive = Object.freeze({ connect, isConnected, loadCatalog, loadImage, sendModlica });
+    window.NarrenturmDrive = Object.freeze({ connect, isConnected, loadCatalog, loadImage, resolvePdfLink, getPdfSource, readPdfRange, sendModlica });
 }());

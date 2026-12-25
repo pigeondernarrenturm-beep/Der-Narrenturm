@@ -9,10 +9,12 @@
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="icon" href="icon-192.png" type="image/png">
     <link rel="apple-touch-icon" href="icon-192.png">
-    <link rel="stylesheet" href="styles.css?v=resources2">
+    <link rel="stylesheet" href="styles.css?v=note-links1">
+    <link rel="stylesheet" href="pdf-viewer.css?v=1">
     <script defer src="config.js"></script>
-    <script defer src="drive.js?v=resources2"></script>
-    <script defer src="app.js?v=resources3"></script>
+    <script defer src="drive.js?v=note-links1"></script>
+    <script defer src="pdf-viewer.js?v=1"></script>
+    <script defer src="app.js?v=note-links1"></script>
 </head>
 <body>
     <div class="app">
@@ -68,8 +70,8 @@
                 </section>
                 <section id="text-panel" class="text-panel" aria-label="Tekst modlice" hidden>
                     <div class="text-header">
-                        <button id="send" class="primary-button" type="button" hidden>Pošalji</button>
                         <h2 id="text-title"></h2>
+                        <button id="send" class="primary-button" type="button" hidden>Pošalji</button>
                         <button id="close-text" class="small-button close-button" type="button">Zatvori</button>
                     </div>
                     <p id="send-status" class="send-status" role="status" hidden></p>
@@ -103,5 +105,24 @@
             </footer>
         </main>
     </div>
+    <section id="pdf-viewer" class="pdf-viewer" role="dialog" aria-modal="true" aria-label="PDF" hidden>
+        <header class="pdf-header">
+            <h2 id="pdf-title">PDF</h2>
+            <button id="pdf-close" type="button" class="small-button">Zatvori</button>
+        </header>
+        <div class="pdf-controls">
+            <button id="pdf-previous" type="button" class="small-button" aria-label="Prethodna stranica">‹</button>
+            <label class="pdf-page-number">
+                <input id="pdf-page" type="number" min="1" inputmode="numeric" aria-label="Broj stranice" disabled>
+                <span id="pdf-total"></span>
+            </label>
+            <button id="pdf-next" type="button" class="small-button" aria-label="Sljedeća stranica">›</button>
+            <a id="pdf-drive-link" class="small-button" target="_blank" rel="noopener noreferrer" hidden>Drive</a>
+        </div>
+        <div id="pdf-scroll" class="pdf-scroll">
+            <p id="pdf-status" class="pdf-status" role="status"></p>
+            <div id="pdf-page-container" class="pdf-page-container"></div>
+        </div>
+    </section>
 </body>
 </html>

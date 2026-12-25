@@ -1,0 +1,54 @@
+.pdf-viewer {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    display: grid;
+    grid-template-rows: auto auto minmax(0, 1fr);
+    background: #f0f0f0;
+    color: var(--text);
+    padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+        env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+}
+.pdf-header, .pdf-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+}
+.pdf-header h2 {
+    flex: 1;
+    min-width: 0;
+    font-size: 15px;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+}
+.pdf-controls { justify-content: center; flex-wrap: wrap; }
+.pdf-page-number { display: flex; align-items: center; gap: 5px; font-size: 14px; }
+.pdf-page-number input {
+    width: 66px;
+    height: 44px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    text-align: center;
+    font: inherit;
+    background: var(--surface);
+    color: inherit;
+}
+.pdf-controls a {
+    display: inline-flex;
+    align-items: center;
+    text-decoration: none;
+    justify-content: center;
+}
+.pdf-scroll {
+    min-height: 0;
+    overflow: auto;
+    padding: 6px;
+    overscroll-behavior: contain;
+}
+.pdf-status { padding: 16px; text-align: center; font-size: 14px; line-height: 1.45; }
+.pdf-status:empty { display: none; }
+.pdf-page-container { display: flex; justify-content: center; align-items: flex-start; }
+.pdf-page-container canvas { display: block; max-width: 100%; height: auto; background: white; }

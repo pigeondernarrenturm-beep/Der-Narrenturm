@@ -76,6 +76,9 @@
                     id: String(image.id),
                     name: String(image.name ?? ""),
                     note: String(image.note ?? ""),
+                    noteLinks: Array.isArray(image.noteLinks) ? image.noteLinks.filter(link =>
+                        link && typeof link.url === "string"
+                    ).map(({ start, end, url }) => ({ start, end, url })) : [],
                 })) : [],
             })) : [],
         }));
@@ -349,6 +352,74 @@
         $("send").disabled = sending || !current()?.diagnosis.microscopic.trim();
     }
 
+    function noteOffset(text, index) {
+        if (Number.isInteger(index)) return index >= 0 && index <= text.length ? index : null;
+        if (typeof index !== "string") return null;
+        const match = /^([1-9]\d*)\.(\d+)$/.exec(index);
+        if (!match) return null;
+        const line = Number(match[1]);
+        const column = Number(match[2]);
+        const lines = text.split("\n");
+        // Tk Text indices include an implicit final newline beyond the stored text.
+        if (line === lines.length + 1 && column === 0) return text.length;
+        if (line > lines.length || column > lines[line - 1].length) return null;
+        return lines.slice(0, line - 1).reduce((offset, value) => offset + value.length + 1, 0) + column;
+    }
+
+    function noteLinkTarget(value) {
+        try {
+            const target = new URL(value);
+            if (target.protocol === "https:" || target.protocol === "http:") return { url: target.href, pdf: false };
+            if (target.protocol === "file:" && /\.pdf$/i.test(decodeURIComponent(target.pathname))) {
+                return { url: target.href, pdf: true };
+            }
+        } catch (_) { /* Invalid links remain readable as ordinary text. */ }
+        return null;
+    }
+
+    function renderNote(content, image) {
+        if (!image.note) {
+            content.textContent = "Nema napomena uz ovu sliku.";
+            return;
+        }
+        const note = image.note;
+        const links = (image.noteLinks || []).map(link => ({
+            start: noteOffset(note, link.start),
+            end: noteOffset(note, link.end),
+            target: noteLinkTarget(link.url),
+        })).filter(link => link.target && link.start !== null && link.end !== null && link.end > link.start)
+            .sort((a, b) => a.start - b.start || b.end - a.end);
+        const fragment = document.createDocumentFragment();
+        let position = 0;
+        for (const { start, end, target } of links) {
+            if (start < position) continue; // Overlapping links cannot be nested.
+            fragment.append(document.createTextNode(note.slice(position, start)));
+            const anchor = document.createElement("a");
+            anchor.className = "note-link";
+            anchor.textContent = note.slice(start, end);
+            if (target.pdf) {
+                anchor.href = "#";
+                anchor.addEventListener("click", event => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    if (typeof window.NarrenturmPdf?.open === "function") {
+                        window.NarrenturmPdf.open(target.url);
+                    } else {
+                        window.alert("PDF pregled nije dostupan. Osvježi aplikaciju.");
+                    }
+                });
+            } else {
+                anchor.href = target.url;
+                anchor.target = "_blank";
+                anchor.rel = "noopener noreferrer";
+            }
+            fragment.append(anchor);
+            position = end;
+        }
+        fragment.append(document.createTextNode(note.slice(position)));
+        content.replaceChildren(fragment);
+    }
+
     function showText(which) {
         if (panel === which) {
             closeText();
@@ -362,10 +433,10 @@
         $("text-panel").setAttribute("aria-label", $("text-title").textContent);
         $("show-m").setAttribute("aria-pressed", String(which === "M"));
         $("show-n").setAttribute("aria-pressed", String(which === "N"));
-        $("text-content").textContent = which === "M"
-            ? selected.diagnosis.microscopic || "Nema mikroskopskog opisa."
-            : selected.image.note || "Nema napomena uz ovu sliku.";
-        $("text-content").scrollTop = 0;
+        const content = $("text-content");
+        if (which === "M") content.textContent = selected.diagnosis.microscopic || "Nema mikroskopskog opisa.";
+        else renderNote(content, selected.image);
+        content.scrollTop = 0;
         $("send").hidden = which !== "M";
         updateSendStatus();
     }
@@ -495,12 +566,16 @@
 
     const photoZone = $("photo-zone");
     photoZone.addEventListener("pointerdown", event => {
-        if (!event.isPrimary || event.button !== 0 || event.target.closest("button") || panel) return;
+        if (!event.isPrimary || event.button !== 0 || event.target.closest("button") || panel || window.NarrenturmPdf?.isOpen?.()) return;
         pointerStart = { id: event.pointerId, x: event.clientX, y: event.clientY };
         photoZone.setPointerCapture(event.pointerId);
     });
     photoZone.addEventListener("pointerup", event => {
         if (!pointerStart || pointerStart.id !== event.pointerId) return;
+        if (window.NarrenturmPdf?.isOpen?.()) {
+            pointerStart = null;
+            return;
+        }
         const dx = event.clientX - pointerStart.x;
         const dy = event.clientY - pointerStart.y;
         pointerStart = null;
@@ -518,7 +593,7 @@
         render();
     });
     window.addEventListener("keydown", event => {
-        if (route.screen !== "viewer") return;
+        if (route.screen !== "viewer" || window.NarrenturmPdf?.isOpen?.()) return;
         if (event.key === "Escape") {
             if (panel) closeText();
             else goBack();

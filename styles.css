@@ -219,6 +219,7 @@ h1, h2, p { margin: 0; }
     -webkit-overflow-scrolling: touch;
     user-select: text;
 }
+.note-link { color: var(--blue); text-decoration: underline; text-underline-offset: .12em; }
 .gallery-footer { background: var(--background); padding: 6px max(10px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); border-top: 1px solid var(--border); }
 .gallery-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .image-count { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; text-align: center; }
