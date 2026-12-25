@@ -165,9 +165,9 @@
         const row = document.createElement("div");
         row.className = "reference-row";
         const references = [
-            { name: "eBooks", icon: "ebooks.png?v=2", url: "https://drive.google.com/drive/folders/1GcWFS_szOVCEayW45mQpktI8s3CbNp-m?usp=sharing" },
-            { name: "CAP", icon: "cap.png?v=2", url: "https://www.cap.org/" },
-            { name: "Blue Book", icon: "blue-book.png?v=2", url: "https://tumourclassification.iarc.who.int/home" },
+            { name: "eBooks", icon: "ebooks.png?v=3", url: "https://drive.google.com/drive/folders/1GcWFS_szOVCEayW45mQpktI8s3CbNp-m?usp=sharing" },
+            { name: "CAP", icon: "cap.png?v=3", url: "https://www.cap.org/" },
+            { name: "Blue Book", icon: "blue-book.png?v=3", url: "https://tumourclassification.iarc.who.int/home" },
         ];
         for (const reference of references) {
             const link = document.createElement("a");
