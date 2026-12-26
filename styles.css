@@ -88,6 +88,19 @@ h1, h2, p { margin: 0; }
 .search svg { flex-shrink: 0; width: 19px; height: 19px; }
 .search input { width: 100%; min-width: 0; border: 0; color: var(--text); background: transparent; padding: 10px 0; font-size: 16px; outline: none; }
 
+.diagnosis-filters { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.diagnosis-filter {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 6px 9px;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    background: var(--surface);
+    font-size: 13px;
+    font-weight: 600;
+}
+.diagnosis-filter[aria-pressed="true"] { background: #e4f0fb; border-color: var(--blue); color: #1a548b; }
+
 .shelves { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .shelf-card {
     background: var(--surface);

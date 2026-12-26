@@ -226,6 +226,41 @@
         return row;
     }
 
+    function diagnosisMarker(title) {
+        const star = title.indexOf("*");
+        const marker = star < 0 ? "" : title.slice(star + 1).trim();
+        return /^\p{L}+$/u.test(marker) && marker === marker.toUpperCase() && marker !== marker.toLowerCase()
+            ? marker : "";
+    }
+
+    function renderDiagnosisFilters(records, visible) {
+        const container = $("diagnosis-filters");
+        const markers = visible ? [...new Set(records.map(item => diagnosisMarker(item.diagnosis.title)))].sort() : [];
+        let selected = route.filter ?? null;
+        if (selected !== null && !markers.includes(selected)) {
+            selected = null;
+            route = { ...route, filter: null };
+            updateHistory(route, true);
+        }
+        container.hidden = !markers.length;
+        container.replaceChildren();
+        for (const marker of markers) {
+            const button = document.createElement("button");
+            button.className = "diagnosis-filter";
+            button.type = "button";
+            button.textContent = marker;
+            button.setAttribute("aria-label", marker || "Bez oznake");
+            button.setAttribute("aria-pressed", String(selected === marker));
+            button.addEventListener("click", () => {
+                route = { ...route, filter: (route.filter ?? null) === marker ? null : marker };
+                updateHistory(route, true);
+                renderLibrary();
+            });
+            container.append(button);
+        }
+        return selected;
+    }
+
     function renderLibrary() {
         const shelf = route.screen === "diagnoses" ? shelfById(route.shelfId) : null;
         if (route.screen === "diagnoses" && catalogReady && !shelf) {
@@ -249,19 +284,23 @@
         $("shelves").replaceChildren();
         $("diagnoses").replaceChildren();
         if (catalogReady && showShelves) {
+            renderDiagnosisFilters([], false);
             $("shelves").append(...shelves.map(makeShelf));
             $("shelves").append(makeReferenceRow());
             $("empty").hidden = shelves.length > 0;
             $("empty").textContent = "Biblioteka je prazna.";
         } else if (catalogReady) {
-            const rows = [];
+            const records = [];
             for (const item of shelf ? [shelf] : shelves) {
                 for (const diagnosis of item.diagnoses) {
                     if (!query || normalize(diagnosis.title + " " + item.name).includes(query)) {
-                        rows.push(makeDiagnosis(item, diagnosis, !shelf));
+                        records.push({ shelf: item, diagnosis });
                     }
                 }
             }
+            const selected = renderDiagnosisFilters(records, Boolean(shelf));
+            const rows = records.filter(item => selected === null || diagnosisMarker(item.diagnosis.title) === selected)
+                .map(item => makeDiagnosis(item.shelf, item.diagnosis, !shelf));
             $("diagnoses").append(...rows);
             $("empty").hidden = rows.length > 0;
             $("empty").textContent = query ? "Nema rezultata pretrage." : "Nema dijagnoza u ovoj grupi.";

@@ -9,12 +9,12 @@
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="icon" href="icon-192.png" type="image/png">
     <link rel="apple-touch-icon" href="icon-192.png">
-    <link rel="stylesheet" href="styles.css?v=note-links1">
+    <link rel="stylesheet" href="styles.css?v=diagnosis-filters1">
     <link rel="stylesheet" href="pdf-viewer.css?v=1">
     <script defer src="config.js"></script>
     <script defer src="drive.js?v=note-links1"></script>
     <script defer src="pdf-viewer.js?v=1"></script>
-    <script defer src="app.js?v=note-links1"></script>
+    <script defer src="app.js?v=diagnosis-filters1"></script>
 </head>
 <body>
     <div class="app">
@@ -43,6 +43,7 @@
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 20l-4-4 M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13Z"/></svg>
                     <input id="search" type="search" aria-label="Pretraži dijagnoze" placeholder="Pretraži dijagnoze" autocomplete="off">
                 </label>
+                <div id="diagnosis-filters" class="diagnosis-filters" role="group" aria-label="Oznake dijagnoza" hidden></div>
                 <div id="shelves" class="shelves" aria-label="Šalje"></div>
                 <ul id="diagnoses" class="diagnoses" aria-label="Dijagnoze" hidden></ul>
                 <p id="empty" class="empty" role="status" hidden></p>
